@@ -2,6 +2,7 @@ package com.admintem.web.service.impl;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.admintem.web.aspect.AuditTargetType;
 import com.admintem.web.common.ResultCode;
 import com.admintem.web.config.AdmintemProperties;
 import com.admintem.web.entity.SysAuthRole;
@@ -24,6 +25,7 @@ import com.admintem.web.mapper.SysAuthUserRoleMapper;
 import com.admintem.web.security.JwtTokenService;
 import com.admintem.web.security.PasswordPolicy;
 import com.admintem.web.security.RbacCacheService;
+import com.admintem.web.service.AuditDataChangeService;
 import com.admintem.web.service.SysAuthUserService;
 import com.admintem.web.service.UserRbacService;
 import com.admintem.web.support.AfterCommitExecutor;
@@ -44,6 +46,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -71,6 +74,8 @@ public class SysAuthUserServiceImpl implements SysAuthUserService {
     private final AdmintemProperties properties;
     /** 缓存失效/令牌吊销统一挂到事务提交之后（见 AfterCommitExecutor 的时序说明） */
     private final AfterCommitExecutor afterCommitExecutor;
+    /** 主数据变更快照（只记录安全字段） */
+    private final AuditDataChangeService auditDataChangeService;
 
     /**
      * 用户列表排序白名单：前端逻辑字段名 → 数据库列名。
@@ -294,6 +299,8 @@ public class SysAuthUserServiceImpl implements SysAuthUserService {
             throw new BusinessException(ResultCode.BUILT_IN_DATA, "登录账号不可修改");
         }
         boolean targetIsAdmin = userHasAdminRole(user.getId());
+        List<Long> beforeRoleIds = userRoleMapper.selectRoleIdsByUserId(user.getId());
+        Map<String, Object> beforeSnapshot = snapshotUser(user, beforeRoleIds);
 
         // 内置管理员（id=1）及拥有 admin 角色的用户不允许被禁用
         if (request.getStatus() != null && request.getStatus() == 1
@@ -316,6 +323,13 @@ public class SysAuthUserServiceImpl implements SysAuthUserService {
             checkRoleIdsExist(request.getRoleIds());
             replaceUserRoles(user.getId(), request.getRoleIds(), operator);
         }
+        List<Long> afterRoleIds = request.getRoleIds() != null ? request.getRoleIds() : beforeRoleIds;
+        Map<String, Object> afterSnapshot = snapshotUser(user, afterRoleIds);
+        if (StringUtils.hasText(request.getPassword())) {
+            afterSnapshot.put("passwordChanged", true);
+        }
+        auditDataChangeService.recordUpdate("USER_UPDATE", "更新用户", AuditTargetType.USER,
+                String.valueOf(user.getId()), user.getUserName(), beforeSnapshot, afterSnapshot);
         // 状态/资料变化后清理缓存；若被禁用还需使其令牌立即失效。
         // 两者都必须在**事务提交后**执行，否则并发读会把旧数据回填进缓存（见 AfterCommitExecutor）。
         boolean disabled = user.getStatus() != null && user.getStatus() == 1;
@@ -635,4 +649,19 @@ public class SysAuthUserServiceImpl implements SysAuthUserService {
         vo.setUpdateTime(user.getUpdateTime());
         return vo;
     }
+
+    /** 用户变更快照：白名单字段，绝不包含密码散列/MFA secret。 */
+    private Map<String, Object> snapshotUser(SysAuthUser user, List<Long> roleIds) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("userName", user.getUserName());
+        map.put("nickName", user.getNickName());
+        map.put("email", user.getEmail());
+        map.put("phone", user.getPhone());
+        map.put("sex", user.getSex());
+        map.put("status", user.getStatus());
+        map.put("deptId", user.getDeptId());
+        map.put("roleIds", roleIds == null ? List.of() : roleIds);
+        return map;
+    }
+
 }

@@ -2,6 +2,7 @@ package com.admintem.web.service.impl;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.admintem.web.aspect.AuditTargetType;
 import com.admintem.web.common.ResultCode;
 import com.admintem.web.config.AdmintemProperties;
 import com.admintem.web.entity.SysAuthPermission;
@@ -20,6 +21,7 @@ import com.admintem.web.mapper.SysAuthRoleMapper;
 import com.admintem.web.mapper.SysAuthRolePermissionMapper;
 import com.admintem.web.mapper.SysAuthUserRoleMapper;
 import com.admintem.web.security.RbacCacheService;
+import com.admintem.web.service.AuditDataChangeService;
 import com.admintem.web.service.SysAuthRoleService;
 import com.admintem.web.service.UserRbacService;
 import com.admintem.web.support.AfterCommitExecutor;
@@ -36,6 +38,7 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +62,8 @@ public class SysAuthRoleServiceImpl implements SysAuthRoleService {
     private final AdmintemProperties properties;
     /** 缓存失效统一挂到事务提交之后（见 AfterCommitExecutor 的时序说明） */
     private final AfterCommitExecutor afterCommitExecutor;
+    /** 主数据变更快照 */
+    private final AuditDataChangeService auditDataChangeService;
 
     /**
      * 角色列表排序白名单：前端逻辑字段名 → 数据库列名。
@@ -146,12 +151,15 @@ public class SysAuthRoleServiceImpl implements SysAuthRoleService {
                 && roleMapper.countByRoleKey(request.getRoleKey(), role.getId()) > 0) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "角色标识已存在: " + request.getRoleKey());
         }
+        Map<String, Object> before = snapshotRole(role);
         role.setRoleName(request.getRoleName());
         role.setRoleKey(request.getRoleKey());
         role.setDataScope(StringUtils.hasText(request.getDataScope()) ? request.getDataScope() : "ALL");
         role.setUpdateBy(operator);
         role.setUpdateTime(LocalDateTime.now());
         roleMapper.updateSelective(role);
+        auditDataChangeService.recordUpdate("ROLE_UPDATE", "更新角色", AuditTargetType.ROLE,
+                String.valueOf(role.getId()), role.getRoleName(), before, snapshotRole(role));
         log.info("编辑角色成功: id={}, operator={}", role.getId(), operator);
 
         // 角色变更后清理持有该角色的用户缓存
@@ -304,4 +312,14 @@ public class SysAuthRoleServiceImpl implements SysAuthRoleService {
         vo.setPermissionKey(p.getPermissionKey());
         return vo;
     }
+
+    /** 角色变更快照：只含角色配置字段。 */
+    private Map<String, Object> snapshotRole(SysAuthRole role) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("roleName", role.getRoleName());
+        map.put("roleKey", role.getRoleKey());
+        map.put("dataScope", role.getDataScope());
+        return map;
+    }
+
 }

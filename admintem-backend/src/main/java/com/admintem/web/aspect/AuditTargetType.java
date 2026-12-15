@@ -26,6 +26,9 @@ public enum AuditTargetType {
     /** 数据字典对象 */
     DICT,
 
+    /** 部门对象 */
+    DEPT,
+
     /** 文件对象 */
     FILE,
 

@@ -1,5 +1,6 @@
 package com.admintem.web.service.impl;
 
+import com.admintem.web.aspect.AuditTargetType;
 import com.admintem.web.common.ResultCode;
 import com.admintem.web.entity.SysDept;
 import com.admintem.web.entity.dto.DeptSaveRequest;
@@ -7,6 +8,7 @@ import com.admintem.web.entity.vo.DeptVO;
 import com.admintem.web.exception.BusinessException;
 import com.admintem.web.mapper.SysAuthDeptMapper;
 import com.admintem.web.mapper.SysAuthUserMapper;
+import com.admintem.web.service.AuditDataChangeService;
 import com.admintem.web.service.SysAuthDeptService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +39,8 @@ public class SysAuthDeptServiceImpl implements SysAuthDeptService {
 
     private final SysAuthDeptMapper deptMapper;
     private final SysAuthUserMapper userMapper;
+    /** 主数据变更快照 */
+    private final AuditDataChangeService auditDataChangeService;
 
     @Override
     public List<DeptVO> treeList() {
@@ -114,6 +118,7 @@ public class SysAuthDeptServiceImpl implements SysAuthDeptService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "部门名称已存在");
         }
 
+        Map<String, Object> before = snapshotDept(exist);
         SysDept update = new SysDept();
         update.setId(request.getId());
         update.setParentId(request.getParentId());
@@ -130,6 +135,10 @@ public class SysAuthDeptServiceImpl implements SysAuthDeptService {
             log.warn("部门名称并发冲突: deptName={}", request.getDeptName());
             throw new BusinessException(ResultCode.PARAM_ERROR, "部门名称已存在");
         }
+        SysDept after = deptMapper.selectById(request.getId());
+        auditDataChangeService.recordUpdate("DEPT_UPDATE", "更新部门", AuditTargetType.DEPT,
+                String.valueOf(request.getId()), request.getDeptName(),
+                before, snapshotDept(after == null ? update : after));
         log.info("编辑部门成功: id={}, name={}, operator={}", request.getId(), request.getDeptName(), operator);
     }
 
@@ -229,4 +238,17 @@ public class SysAuthDeptServiceImpl implements SysAuthDeptService {
         vo.setStatus(dept.getStatus());
         return vo;
     }
+
+    /** 部门变更快照：只含部门展示/负责人字段。 */
+    private Map<String, Object> snapshotDept(SysDept dept) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("parentId", dept.getParentId());
+        map.put("deptName", dept.getDeptName());
+        map.put("orderNum", dept.getOrderNum());
+        map.put("leader", dept.getLeader());
+        map.put("phone", dept.getPhone());
+        map.put("status", dept.getStatus());
+        return map;
+    }
+
 }

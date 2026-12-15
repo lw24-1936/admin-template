@@ -11,6 +11,7 @@ import com.admintem.web.mapper.SysAuthUserMapper;
 import com.admintem.web.mapper.SysAuthUserRoleMapper;
 import com.admintem.web.security.JwtTokenService;
 import com.admintem.web.security.RbacCacheService;
+import com.admintem.web.service.AuditDataChangeService;
 import com.admintem.web.support.AfterCommitExecutor;
 import com.admintem.web.service.UserRbacService;
 import org.junit.jupiter.api.BeforeEach;
@@ -80,6 +81,9 @@ class SysAuthUserServiceImplTest {
     @Spy
     private com.admintem.web.security.PasswordPolicy passwordPolicy =
             new com.admintem.web.security.PasswordPolicy(new AdmintemProperties());
+
+    @Mock
+    private AuditDataChangeService auditDataChangeService;
 
     @InjectMocks
     private SysAuthUserServiceImpl service;

@@ -62,7 +62,7 @@
 | 安全 | JWT + Redis 白名单、登录失败锁定（账号/IP 双维度）、密码强度策略、TOTP 两步验证、生产密钥 fail-fast |
 | 可观测 | 请求 `traceId`、慢 SQL 日志、Actuator 健康检查、Prometheus 安全指标、JSON 结构化日志、可选 OTel tracing、告警规则样例 |
 
-**当前基线**：后端 170 项单测、78 项接口回归、桌面 21 项 E2E、移动 44 项 E2E、
+**当前基线**：后端 171 项单测、78 项接口回归、桌面 21 项 E2E、移动 44 项 E2E、
 123 项设计层断言、前端 10 + 6 项单测、生成器 2 项；权限 37 条、受控接口 43 个，CI 全绿。
 
 ## 界面预览
@@ -305,12 +305,12 @@ CI 分两层：
 
 ```bash
 # 构建上下文必须是仓库根（Dockerfile 需要 admintem-docs/db/changelog）
-docker build -f admintem-backend/Dockerfile -t admintem-backend:1.0.0 .
+docker build -f admintem-backend/Dockerfile -t admintem-backend:1.1.0 .
 
 docker run -p 8090:8090 \
   --env-file .env \
   -v "$PWD/uploads:/app/uploads" \
-  admintem-backend:1.0.0
+  admintem-backend:1.1.0
 ```
 
 `.env` 至少包含 `ADMINTEM_DB_PASSWORD` 与 `ADMINTEM_REDIS_PASSWORD`；镜像以非 root 用户运行，
@@ -373,6 +373,7 @@ admin-template/
 | [15-后端方法日志规范](admintem-docs/15-后端方法日志规范.md) | 方法日志字段与脱敏 |
 | [16-Jenkins 自由风格部署教程](admintem-docs/16-Jenkins自由风格部署教程.md) | Jenkins 部署全流程 |
 | [17-代码生成器使用说明](admintem-docs/17-代码生成器使用说明.md) | CRUD spec、生成物与复核清单 |
+| [18-操作审计变更快照增强](admintem-docs/18-操作审计变更快照增强-需求说明.md) | v1.1.0 需求、快照范围、敏感字段边界与验收 |
 
 文档索引见 [`admintem-docs/README.md`](admintem-docs/README.md)。
 

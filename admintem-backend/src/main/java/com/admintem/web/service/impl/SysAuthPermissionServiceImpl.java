@@ -1,5 +1,6 @@
 package com.admintem.web.service.impl;
 
+import com.admintem.web.aspect.AuditTargetType;
 import com.admintem.web.common.ResultCode;
 import com.admintem.web.entity.SysAuthPermission;
 import com.admintem.web.entity.SysAuthRolePermission;
@@ -9,6 +10,7 @@ import com.admintem.web.exception.BusinessException;
 import com.admintem.web.mapper.SysAuthPermissionMapper;
 import com.admintem.web.mapper.SysAuthRolePermissionMapper;
 import com.admintem.web.security.RbacCacheService;
+import com.admintem.web.service.AuditDataChangeService;
 import com.admintem.web.service.SysAuthPermissionService;
 import com.admintem.web.service.UserRbacService;
 import com.admintem.web.support.AfterCommitExecutor;
@@ -27,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,6 +49,8 @@ public class SysAuthPermissionServiceImpl implements SysAuthPermissionService {
     private final RbacCacheService rbacCacheService;
     /** 缓存失效统一挂到事务提交之后（见 AfterCommitExecutor 的时序说明） */
     private final AfterCommitExecutor afterCommitExecutor;
+    /** 主数据变更快照 */
+    private final AuditDataChangeService auditDataChangeService;
 
     /**
      * {@inheritDoc}
@@ -118,10 +123,14 @@ public class SysAuthPermissionServiceImpl implements SysAuthPermissionService {
         }
         validateParent(request.getParentId(), entity.getId());
 
+        Map<String, Object> before = snapshotPermission(entity);
         copyToEntity(request, entity);
         entity.setUpdateBy(operator);
         entity.setUpdateTime(LocalDateTime.now());
         permissionMapper.updateSelective(entity);
+        auditDataChangeService.recordUpdate("PERMISSION_UPDATE", "更新权限", AuditTargetType.PERMISSION,
+                String.valueOf(entity.getId()), entity.getPermissionKey(),
+                before, snapshotPermission(entity));
         log.info("编辑权限成功: id={}, operator={}", entity.getId(), operator);
 
         // 权限标识/状态变化会影响所有持有该权限的用户 → 清理其缓存快照
@@ -304,4 +313,22 @@ public class SysAuthPermissionServiceImpl implements SysAuthPermissionService {
         List<Long> userIds = userRbacService.listUserIdsByRoleIds(roleIds);
         afterCommitExecutor.run(() -> rbacCacheService.evictUsers(userIds));
     }
+
+    /** 权限变更快照：菜单与按钮字段，不含创建/更新审计字段。 */
+    private Map<String, Object> snapshotPermission(SysAuthPermission p) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("name", p.getName());
+        map.put("parentId", p.getParentId());
+        map.put("orderNum", p.getOrderNum());
+        map.put("type", p.getType());
+        map.put("menuUrl", p.getMenuUrl());
+        map.put("component", p.getComponent());
+        map.put("backendUrl", p.getBackendUrl());
+        map.put("status", p.getStatus());
+        map.put("show", p.getShow());
+        map.put("icon", p.getIcon());
+        map.put("permissionKey", p.getPermissionKey());
+        return map;
+    }
+
 }

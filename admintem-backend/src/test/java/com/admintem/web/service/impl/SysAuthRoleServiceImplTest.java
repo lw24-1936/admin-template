@@ -10,6 +10,7 @@ import com.admintem.web.mapper.SysAuthRoleMapper;
 import com.admintem.web.mapper.SysAuthRolePermissionMapper;
 import com.admintem.web.mapper.SysAuthUserRoleMapper;
 import com.admintem.web.security.RbacCacheService;
+import com.admintem.web.service.AuditDataChangeService;
 import com.admintem.web.support.AfterCommitExecutor;
 import com.admintem.web.service.UserRbacService;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,6 +62,9 @@ class SysAuthRoleServiceImplTest {
     /** 真实实例（非 mock）：无事务时立即执行，保持既有断言语义 */
     @Spy
     private AfterCommitExecutor afterCommitExecutor = new AfterCommitExecutor();
+
+    @Mock
+    private AuditDataChangeService auditDataChangeService;
 
     @InjectMocks
     private SysAuthRoleServiceImpl service;

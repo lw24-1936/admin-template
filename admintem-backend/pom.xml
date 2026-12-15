@@ -30,7 +30,7 @@
 
     <groupId>com.admintem</groupId>
     <artifactId>admintem-backend</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <name>admintem-backend</name>
     <description>权限认证服务端（Spring Boot 3.5 + JDK17 重构版）</description>
     <packaging>jar</packaging>
